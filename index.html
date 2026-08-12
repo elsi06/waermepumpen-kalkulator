@@ -1,0 +1,793 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Wärmepumpen-Kalkulator</title>
+<style>
+:root {
+  --bg: #0f172a;
+  --card: #1e293b;
+  --card-hover: #24344d;
+  --border: #334155;
+  --text: #e2e8f0;
+  --text-dim: #94a3b8;
+  --accent: #38bdf8;
+  --accent-2: #22c55e;
+  --accent-3: #f59e0b;
+  --danger: #ef4444;
+  --radius: 12px;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.6;
+  padding: 16px;
+  max-width: 1100px;
+  margin: 0 auto;
+}
+h1 { font-size: 1.6rem; margin-bottom: 4px; }
+h2 { font-size: 1.1rem; margin: 20px 0 10px; color: var(--accent); }
+.subtitle { color: var(--text-dim); font-size: 0.9rem; margin-bottom: 20px; }
+.card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 18px;
+  margin-bottom: 16px;
+}
+.card:hover { background: var(--card-hover); transition: background 0.2s; }
+.grid { display: grid; gap: 12px; }
+.grid-2 { grid-template-columns: 1fr 1fr; }
+.grid-3 { grid-template-columns: 1fr 1fr 1fr; }
+@media (max-width: 640px) {
+  .grid-2, .grid-3 { grid-template-columns: 1fr; }
+}
+label { display: block; font-size: 0.82rem; color: var(--text-dim); margin-bottom: 4px; }
+input, select {
+  width: 100%;
+  padding: 10px 12px;
+  background: #0f1e2e;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text);
+  font-size: 0.95rem;
+}
+input:focus, select:focus { outline: none; border-color: var(--accent); }
+input[type="range"] { padding: 0; accent-color: var(--accent); }
+.hint { font-size: 0.75rem; color: var(--text-dim); margin-top: 2px; }
+.btn {
+  display: inline-block;
+  padding: 12px 24px;
+  background: var(--accent);
+  color: #0f172a;
+  border: none;
+  border-radius: 8px;
+  font-size: 1rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: opacity 0.2s;
+}
+.btn:hover { opacity: 0.9; }
+.result-box {
+  background: #0d1b2a;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 14px 16px;
+  margin-top: 10px;
+}
+.result-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 6px 0;
+  border-bottom: 1px solid rgba(51,65,85,0.4);
+  font-size: 0.9rem;
+}
+.result-row:last-child { border-bottom: none; }
+.result-row .label { color: var(--text-dim); }
+.result-row .value { font-weight: 600; }
+.result-highlight {
+  background: linear-gradient(135deg, rgba(34,197,94,0.15), rgba(56,189,248,0.1));
+  border: 1px solid rgba(34,197,94,0.3);
+  border-radius: 8px;
+  padding: 14px 16px;
+  margin-top: 12px;
+}
+.result-highlight .value { font-size: 1.3rem; color: var(--accent-2); }
+.badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+.badge-good { background: rgba(34,197,94,0.2); color: var(--accent-2); }
+.badge-bad { background: rgba(239,68,68,0.2); color: var(--danger); }
+.badge-warn { background: rgba(245,158,11,0.2); color: var(--accent-3); }
+.chart-bar-container { margin-top: 8px; }
+.bar-row { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.bar-label { width: 110px; font-size: 0.8rem; color: var(--text-dim); }
+.bar-track { flex: 1; height: 22px; background: #0d1b2a; border-radius: 4px; overflow: hidden; position: relative; }
+.bar-fill { height: 100%; border-radius: 4px; transition: width 0.5s ease; }
+.bar-fill.wp { background: linear-gradient(90deg, #22c55e, #38bdf8); }
+.bar-fill.gas { background: linear-gradient(90deg, #f59e0b, #ef4444); }
+.bar-fill.oil { background: linear-gradient(90deg, #a16207, #ef4444); }
+.bar-value { width: 70px; text-align: right; font-size: 0.8rem; font-weight: 600; }
+.tabs { display: flex; gap: 4px; margin-bottom: 16px; flex-wrap: wrap; }
+.tab {
+  padding: 8px 16px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 0.88rem;
+  color: var(--text-dim);
+  transition: all 0.2s;
+}
+.tab.active { background: var(--accent); color: #0f172a; border-color: var(--accent); font-weight: 600; }
+.tab:hover:not(.active) { color: var(--text); }
+.section { display: none; }
+.section.active { display: block; }
+.warning { color: var(--accent-3); font-size: 0.82rem; margin-top: 6px; }
+footer { text-align: center; color: var(--text-dim); font-size: 0.75rem; margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--border); }
+.disclaimer { background: rgba(245,158,11,0.08); border: 1px solid rgba(245,158,11,0.2); border-radius: 8px; padding: 10px 14px; margin-top: 12px; font-size: 0.78rem; color: var(--accent-3); }
+</style>
+</head>
+<body>
+
+<h1>⚡ Wärmepumpen-Kalkulator</h1>
+<p class="subtitle">Heizlast · Betriebskosten · Amortisation · Vergleich mit Gas/Öl</p>
+
+<div class="tabs">
+  <div class="tab active" onclick="switchTab('heizlast')">1. Heizlast</div>
+  <div class="tab" onclick="switchTab('betrieb')">2. Betriebskosten</div>
+  <div class="tab" onclick="switchTab('amortisation')">3. Amortisation</div>
+  <div class="tab" onclick="switchTab('vergleich')">4. Gesamtvergleich</div>
+</div>
+
+<!-- ==================== HEIZLAST ==================== -->
+<div id="heizlast" class="section active">
+  <div class="card">
+    <h2>🏠 Gebäude & Heizlast</h2>
+    <div class="grid grid-2">
+      <div>
+        <label>Wohnfläche (m²)</label>
+        <input type="number" id="wohnflaeche" value="150" min="20" max="2000">
+      </div>
+      <div>
+        <label>Baujahr Gebäude</label>
+        <select id="baujahr">
+          <option value="2020">Ab 2020 (Neubau/Minergie)</option>
+          <option value="2010">2010–2019</option>
+          <option value="2000" selected>2000–2009</option>
+          <option value="1990">1990–1999</option>
+          <option value="1980">1980–1989</option>
+          <option value="1970">1970–1979</option>
+          <option value="1960">Vor 1970</option>
+        </select>
+      </div>
+      <div>
+        <label>Isolationsstandard</label>
+        <select id="isolierung">
+          <option value="0.4">Minergie-P / Passivhaus</option>
+          <option value="0.6">Minergie / gut isoliert</option>
+          <option value="0.8" selected>Standard (nach 2000)</option>
+          <option value="1.0">Mittel (1990er)</option>
+          <option value="1.3">Schwach (vor 1990)</option>
+          <option value="1.6">Unisolierter Altbau</option>
+        </select>
+      </div>
+      <div>
+        <label>Aussenanlage (Zusatz)</label>
+        <select id="anlage">
+          <option value="0">Keine</option>
+          <option value="1">Warmwasserbereitung</option>
+          <option value="2" selected>Warmwasser + Umwälzpumpe</option>
+        </select>
+        <div class="hint">Zusätzliche Lasten ausserhalb Heizung</div>
+      </div>
+      <div>
+        <label>Klimazone / Standort</label>
+        <select id="klimazone">
+          <option value="1.0" selected>Mittelland (ZH, BE, LU)</option>
+          <option value="1.15">Voralpen / Jura</option>
+          <option value="1.3">Alpen (>1000m)</option>
+          <option value="0.85">Tessin / Südschweiz</option>
+        </select>
+      </div>
+      <div>
+        <label>Manuelle Heizlast (kW) — überschreibt Berechnung</label>
+        <input type="number" id="heizlastManual" value="" placeholder="leer = auto">
+        <div class="hint">Falls bekannt aus Wärmebedarfsnachweis</div>
+      </div>
+    </div>
+    <div style="margin-top: 16px;">
+      <button class="btn" onclick="calcHeizlast()">Heizlast berechnen</button>
+    </div>
+    <div id="heizlastResult"></div>
+  </div>
+</div>
+
+<!-- ==================== BETRIEBSKOSTEN ==================== -->
+<div id="betrieb" class="section">
+  <div class="card">
+    <h2>💰 Betriebskosten</h2>
+    <div class="grid grid-2">
+      <div>
+        <label>Jahresheizbedarf (kWh/a)</label>
+        <input type="number" id="heizbedarf" value="15000" min="1000">
+        <div class="hint">Aus Heizlast-Berechnung übernommen oder manuell</div>
+      </div>
+      <div>
+        <label>Warmwasser-Anteil (kWh/a)</label>
+        <input type="number" id="wwAnteil" value="3000" min="0">
+      </div>
+    </div>
+    <h2 style="margin-top:16px;">Wärmepumpe</h2>
+    <div class="grid grid-2">
+      <div>
+        <label>JAZ (Jahresarbeitszahl)</label>
+        <select id="jaz">
+          <option value="2.5">2.5 — Luft-Wasser, alt</option>
+          <option value="3.0">3.0 — Luft-Wasser, Standard</option>
+          <option value="3.5" selected>3.5 — Luft-Wasser, gut</option>
+          <option value="4.0">4.0 — Sole-Wasser (Erdwärme)</option>
+          <option value="4.5">4.5 — Sole-Wasser, sehr gut</option>
+          <option value="5.0">5.0 — Grundwasser</option>
+        </select>
+        <div class="hint">COP/JAZ: Verhältnis Wärme/Strom</div>
+      </div>
+      <div>
+        <label>Strompreis (Rp./kWh)</label>
+        <input type="number" id="strompreis" value="0.28" step="0.01" min="0.05">
+        <div class="hint">inkl. Abgaben, Netzkosten</div>
+      </div>
+    </div>
+    <h2 style="margin-top:16px;">Gas</h2>
+    <div class="grid grid-2">
+      <div>
+        <label>Effizienz Gasheizung (%)</label>
+        <input type="number" id="gasEff" value="95" min="50" max="100">
+      </div>
+      <div>
+        <label>Gaspreis (Rp./kWh)</label>
+        <input type="number" id="gaspreis" value="0.12" step="0.01" min="0.01">
+      </div>
+    </div>
+    <h2 style="margin-top:16px;">Öl</h2>
+    <div class="grid grid-2">
+      <div>
+        <label>Effizienz Ölheizung (%)</label>
+        <input type="number" id="oelEff" value="90" min="50" max="100">
+      </div>
+      <div>
+        <label>Ölpreis (Rp./kWh)</label>
+        <input type="number" id="oelpreis" value="0.10" step="0.01" min="0.01">
+        <div class="hint">ca. 0.08–0.13 Rp./kWh je nach Ölpreis</div>
+      </div>
+    </div>
+    <div style="margin-top: 16px;">
+      <button class="btn" onclick="calcBetrieb()">Betriebskosten berechnen</button>
+    </div>
+    <div id="betriebResult"></div>
+  </div>
+</div>
+
+<!-- ==================== AMORTISATION ==================== -->
+<div id="amortisation" class="section">
+  <div class="card">
+    <h2>📊 Amortisation</h2>
+    <div class="grid grid-2">
+      <div>
+        <label>Investition Wärmepumpe (CHF)</label>
+        <input type="number" id="invWP" value="25000" min="1000">
+      </div>
+      <div>
+        <label>Investition Gasheizung (CHF)</label>
+        <input type="number" id="invGas" value="12000" min="0">
+      </div>
+      <div>
+        <label>Investition Ölheizung (CHF)</label>
+        <input type="number" id="invOel" value="14000" min="0">
+      </div>
+      <div>
+        <label>Betriebskosteneinsparung WP vs. Gas (CHF/a)</label>
+        <input type="number" id="einsparungGas" value="" placeholder="auto aus Tab 2">
+      </div>
+      <div>
+        <label>Betriebskosteneinsparung WP vs. Öl (CHF/a)</label>
+        <input type="number" id="einsparungOel" value="" placeholder="auto aus Tab 2">
+      </div>
+      <div>
+        <label>Strompreis-Teuerung (%/a)</label>
+        <input type="number" id="stromTeuerung" value="3" step="0.5" min="0">
+      </div>
+      <div>
+        <label>Fossilpreis-Teuerung (%/a)</label>
+        <input type="number" id="fossilTeuerung" value="4" step="0.5" min="0">
+      </div>
+      <div>
+        <label>Beobachtungszeitraum (Jahre)</label>
+        <input type="number" id="zeitraum" value="20" min="5" max="40">
+      </div>
+    </div>
+    <div style="margin-top: 16px;">
+      <button class="btn" onclick="calcAmortisation()">Amortisation berechnen</button>
+    </div>
+    <div id="amortResult"></div>
+  </div>
+</div>
+
+<!-- ==================== GESAMTVERGLEICH ==================== -->
+<div id="vergleich" class="section">
+  <div class="card">
+    <h2>📋 Gesamtvergleich</h2>
+    <p style="margin-bottom:12px;">Berechnet alle drei Systeme über den Beobachtungszeitraum mit Preisteuerung.</p>
+    <button class="btn" onclick="calcGesamt()">Gesamtvergleich berechnen</button>
+    <div id="gesamtResult"></div>
+  </div>
+  <div class="disclaimer">
+    ⚠️ Hinweis: Alle Werte sind Richtwerte und ersetzen keine fachgerechte Planung durch einen Heizungsinstaller oder Energiefachmann. 
+    Die JAZ hängt stark von Anlagenauslegung, Hydraulik und Heizkurve ab. 
+    Förderbeiträge (Kanton, Bund, EW) sind nicht berücksichtigt.
+  </div>
+</div>
+
+<footer>
+  Wärmepumpen-Kalkulator · Erstellt von Franky ⚖️ · Daten ohne Gewähr
+</footer>
+
+<script>
+// ============ TAB SWITCHING ============
+function switchTab(id) {
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  event.target.classList.add('active');
+  // Auto-fill from previous results
+  autofillFromPrevious();
+}
+
+function autofillFromPrevious() {
+  // Fill Heizbedarf from Heizlast result
+  const hb = document.getElementById('heizbedarf');
+  if (window._heizbedarfTotal && (!hb.value || hb.value === '15000')) {
+    hb.value = Math.round(window._heizbedarfTotal);
+  }
+  // Fill Einsparung from Betrieb result
+  if (window._einsparungGas !== undefined) {
+    document.getElementById('einsparungGas').value = Math.round(window._einsparungGas);
+  }
+  if (window._einsparungOel !== undefined) {
+    document.getElementById('einsparungOel').value = Math.round(window._einsparungOel);
+  }
+}
+
+// ============ 1. HEIZLAST ============
+function calcHeizlast() {
+  const flaeche = +document.getElementById('wohnflaeche').value;
+  const iso = +document.getElementById('isolierung').value;
+  const klima = +document.getElementById('klimazone').value;
+  const anlage = +document.getElementById('anlage').value;
+  const manual = document.getElementById('heizlastManual').value;
+
+  // Heizlast nach Flächenmethode: P = flaeche * spezifischeLast * klima
+  // spezifische Last: 60-120 W/m² je nach Isolierung
+  const spezLast = iso * 80; // W/m²
+  let heizlastKW = (flaeche * spezLast * klima) / 1000; // kW
+  heizlastKW += anlage * 0.5; // kW Zusatz
+
+  if (manual) heizlastKW = +manual;
+
+  // Jahresheizbedarf: Vollbenutzungsstunden ~ 2000-2500h
+  const benutzungsstunden = 2200;
+  const heizbedarf = heizlastKW * benutzungsstunden; // kWh/a
+
+  // WW-Anteil: ~2000 kWh pro Person, 3.5 Pers average
+  const wwAnteil = Math.round(flaeche / 150 * 3000);
+
+  window._heizlastKW = heizlastKW;
+  window._heizbedarfTotal = Math.round(heizbedarf);
+  window._wwAnteil = wwAnteil;
+
+  // Empfohlene WP-Leistung (mit Zuschlag 20%)
+  const wpLeistung = heizlastKW * 1.2;
+
+  document.getElementById('heizlastResult').innerHTML = `
+    <div class="result-box">
+      <div class="result-row"><span class="label">Heizlast (bei Auslegungstemperatur)</span><span class="value">${heizlastKW.toFixed(1)} kW</span></div>
+      <div class="result-row"><span class="label">Jahresheizbedarf (Heizung)</span><span class="value">${Math.round(heizbedarf).toLocaleString('de-CH')} kWh/a</span></div>
+      <div class="result-row"><span class="label">Geschätzter WW-Bedarf</span><span class="value">${wwAnteil.toLocaleString('de-CH')} kWh/a</span></div>
+      <div class="result-row"><span class="label">Total Energiebedarf</span><span class="value">${Math.round(heizbedarf + wwAnteil).toLocaleString('de-CH')} kWh/a</span></div>
+      <div class="result-row"><span class="label">Empfohlene WP-Leistung (+20% Reserve)</span><span class="value">${wpLeistung.toFixed(1)} kW</span></div>
+    </div>
+    <div class="disclaimer">
+      💡 Empfehlung: Bei Heizlast > 12 kW lohnt sich oft eine Sole-Wasser-Wärmepumpe (höhere JAZ).
+      Bei Neubau mit Fussbodenheizung ist die Vorlauftemperatur niedriger → bessere JAZ.
+    </div>
+  `;
+
+  // Auto-fill WW-Anteil in Tab 2
+  document.getElementById('wwAnteil').value = wwAnteil;
+  document.getElementById('heizbedarf').value = Math.round(heizbedarf);
+}
+
+// ============ 2. BETRIEBSKOSTEN ============
+function calcBetrieb() {
+  const heizbedarf = +document.getElementById('heizbedarf').value;
+  const wwAnteil = +document.getElementById('wwAnteil').value;
+  const totalEnergie = heizbedarf + wwAnteil;
+
+  const jaz = +document.getElementById('jaz').value;
+  const strompreis = +document.getElementById('strompreis').value;
+
+  const gasEff = +document.getElementById('gasEff').value / 100;
+  const gaspreis = +document.getElementById('gaspreis').value;
+
+  const oelEff = +document.getElementById('oelEff').value / 100;
+  const oelpreis = +document.getElementById('oelpreis').value;
+
+  // Wärmepumpe: Strom = Energie / JAZ
+  const stromVerbrauch = totalEnergie / jaz;
+  const wpKosten = stromVerbrauch * strompreis;
+
+  // Gas: Verbrauch = Energie / Effizienz
+  const gasVerbrauch = totalEnergie / gasEff;
+  const gasKosten = gasVerbrauch * gaspreis;
+
+  // Öl
+  const oelVerbrauch = totalEnergie / oelEff;
+  const oelKosten = oelVerbrauch * oelpreis;
+
+  // Einsparungen
+  const einsparungGas = gasKosten - wpKosten;
+  const einsparungOel = oelKosten - wpKosten;
+
+  window._einsparungGas = einsparungGas;
+  window._einsparungOel = einsparungOel;
+  window._wpKosten = wpKosten;
+  window._gasKosten = gasKosten;
+  window._oelKosten = oelKosten;
+  window._totalEnergie = totalEnergie;
+  window._stromVerbrauch = stromVerbrauch;
+
+  // CO2-Emissionen (CH Strommix: ~120g/kWh, Gas: 202g/kWh, Öl: 266g/kWh)
+  const co2WP = stromVerbrauch * 0.120;
+  const co2Gas = gasVerbrauch * 0.202;
+  const co2Oel = oelVerbrauch * 0.266;
+
+  const maxKosten = Math.max(wpKosten, gasKosten, oelKosten);
+
+  const savingsBadgeGas = einsparungGas > 0
+    ? `<span class="badge badge-good">WP günstiger</span>`
+    : `<span class="badge badge-bad">WP teurer</span>`;
+  const savingsBadgeOel = einsparungOel > 0
+    ? `<span class="badge badge-good">WP günstiger</span>`
+    : `<span class="badge badge-bad">WP teurer</span>`;
+
+  document.getElementById('betriebResult').innerHTML = `
+    <div class="grid grid-3" style="margin-bottom:12px;">
+      <div class="result-box">
+        <div style="text-align:center;margin-bottom:8px;">
+          <span style="font-size:1.3rem;">⚡</span><br>
+          <strong>Wärmepumpe</strong>
+        </div>
+        <div class="result-row"><span class="label">Stromverbrauch</span><span class="value">${Math.round(stromVerbrauch).toLocaleString('de-CH')} kWh</span></div>
+        <div class="result-row"><span class="label">Jahreskosten</span><span class="value" style="color:var(--accent-2);">${wpKosten.toLocaleString('de-CH', {maximumFractionDigits:0})} CHF</span></div>
+        <div class="result-row"><span class="label">CO₂</span><span class="value">${Math.round(co2WP).toLocaleString('de-CH')} kg/a</span></div>
+      </div>
+      <div class="result-box">
+        <div style="text-align:center;margin-bottom:8px;">
+          <span style="font-size:1.3rem;">🔥</span><br>
+          <strong>Gas</strong>
+        </div>
+        <div class="result-row"><span class="label">Gasverbrauch</span><span class="value">${Math.round(gasVerbrauch).toLocaleString('de-CH')} kWh</span></div>
+        <div class="result-row"><span class="label">Jahreskosten</span><span class="value" style="color:var(--accent-3);">${gasKosten.toLocaleString('de-CH', {maximumFractionDigits:0})} CHF</span></div>
+        <div class="result-row"><span class="label">CO₂</span><span class="value">${Math.round(co2Gas).toLocaleString('de-CH')} kg/a</span></div>
+      </div>
+      <div class="result-box">
+        <div style="text-align:center;margin-bottom:8px;">
+          <span style="font-size:1.3rem;">🛢️</span><br>
+          <strong>Öl</strong>
+        </div>
+        <div class="result-row"><span class="label">Ölverbrauch</span><span class="value">${Math.round(oelVerbrauch).toLocaleString('de-CH')} kWh</span></div>
+        <div class="result-row"><span class="label">Jahreskosten</span><span class="value" style="color:var(--accent-3);">${oelKosten.toLocaleString('de-CH', {maximumFractionDigits:0})} CHF</span></div>
+        <div class="result-row"><span class="label">CO₂</span><span class="value">${Math.round(co2Oel).toLocaleString('de-CH')} kg/a</span></div>
+      </div>
+    </div>
+    <div class="chart-bar-container">
+      <div style="font-size:0.85rem;color:var(--text-dim);margin-bottom:6px;">Jahreskosten im Vergleich:</div>
+      <div class="bar-row">
+        <div class="bar-label">Wärmepumpe</div>
+        <div class="bar-track"><div class="bar-fill wp" style="width:${(wpKosten/maxKosten*100)}%"></div></div>
+        <div class="bar-value">${wpKosten.toLocaleString('de-CH', {maximumFractionDigits:0})} CHF</div>
+      </div>
+      <div class="bar-row">
+        <div class="bar-label">Gas</div>
+        <div class="bar-track"><div class="bar-fill gas" style="width:${(gasKosten/maxKosten*100)}%"></div></div>
+        <div class="bar-value">${gasKosten.toLocaleString('de-CH', {maximumFractionDigits:0})} CHF</div>
+      </div>
+      <div class="bar-row">
+        <div class="bar-label">Öl</div>
+        <div class="bar-track"><div class="bar-fill oil" style="width:${(oelKosten/maxKosten*100)}%"></div></div>
+        <div class="bar-value">${oelKosten.toLocaleString('de-CH', {maximumFractionDigits:0})} CHF</div>
+      </div>
+    </div>
+    <div class="result-highlight">
+      <div class="result-row">
+        <span class="label">💰 Einsparung WP vs. Gas</span>
+        <span class="value">${einsparungGas.toLocaleString('de-CH', {maximumFractionDigits:0})} CHF/a ${savingsBadgeGas}</span>
+      </div>
+      <div class="result-row">
+        <span class="label">💰 Einsparung WP vs. Öl</span>
+        <span class="value">${einsparungOel.toLocaleString('de-CH', {maximumFractionDigits:0})} CHF/a ${savingsBadgeOel}</span>
+      </div>
+      <div class="result-row">
+        <span class="label">🌱 CO₂-Einsparung WP vs. Gas</span>
+        <span class="value">${Math.round(co2Gas - co2WP).toLocaleString('de-CH')} kg/a</span>
+      </div>
+      <div class="result-row">
+        <span class="label">🌱 CO₂-Einsparung WP vs. Öl</span>
+        <span class="value">${Math.round(co2Oel - co2WP).toLocaleString('de-CH')} kg/a</span>
+      </div>
+    </div>
+  `;
+
+  // Auto-fill Amortisation
+  document.getElementById('einsparungGas').value = Math.round(einsparungGas);
+  document.getElementById('einsparungOel').value = Math.round(einsparungOel);
+}
+
+// ============ 3. AMORTISATION ============
+function calcAmortisation() {
+  const invWP = +document.getElementById('invWP').value;
+  const invGas = +document.getElementById('invGas').value;
+  const invOel = +document.getElementById('invOel').value;
+
+  let einsparungGas = +document.getElementById('einsparungGas').value;
+  let einsparungOel = +document.getElementById('einsparungOel').value;
+
+  if (!einsparungGas && window._einsparungGas) einsparungGas = window._einsparungGas;
+  if (!einsparungOel && window._einsparungOel) einsparungOel = window._einsparungOel;
+
+  const stromTeuerung = +document.getElementById('stromTeuerung').value / 100;
+  const fossilTeuerung = +document.getElementById('fossilTeuerung').value / 100;
+  const zeitraum = +document.getElementById('zeitraum').value;
+
+  // Mehrinvestition WP vs. Gas/Öl
+  const mehrInvGas = invWP - invGas;
+  const mehrInvOel = invWP - invOel;
+
+  // Amortisationszeit (statisch)
+  const amortStatGas = einsparungGas > 0 ? mehrInvGas / einsparungGas : Infinity;
+  const amortStatOel = einsparungOel > 0 ? mehrInvOel / einsparungOel : Infinity;
+
+  // Kumulierte Einsparung über Zeitraum (mit Teuerung)
+  // WP-Kosten steigen mit Stromteuerung, Fossilkosten mit Fossilteuerung
+  // Netto-Einsparung wächst also wenn fossilTeuerung > stromTeuerung
+  let kumuliertGas = 0;
+  let kumuliertOel = 0;
+  let jahresEinsparungGas = einsparungGas;
+  let jahresEinsparungOel = einsparungOel;
+
+  for (let j = 1; j <= zeitraum; j++) {
+    // Einsparung wächst mit Differenz der Teuerung
+    jahresEinsparungGas *= (1 + fossilTeuerung - stromTeuerung);
+    jahresEinsparungOel *= (1 + fossilTeuerung - stromTeuerung);
+    kumuliertGas += jahresEinsparungGas;
+    kumuliertOel += jahresEinsparungOel;
+  }
+
+  // ROI
+  const roiGas = kumuliertGas > 0 ? ((kumuliertGas - mehrInvGas) / mehrInvGas * 100) : 0;
+  const roiOel = kumuliertOel > 0 ? ((kumuliertOel - mehrInvOel) / mehrInvOel * 100) : 0;
+
+  // Dynamische Amortisation (wann ist kumulierte Einsparung > Mehrinvestition?)
+  let amortDynGas = Infinity;
+  let amortDynOel = Infinity;
+  let kumGas = 0, kumOel = 0;
+  let jEGas = einsparungGas, jEOel = einsparungOel;
+  for (let j = 1; j <= zeitraum; j++) {
+    jEGas *= (1 + fossilTeuerung - stromTeuerung);
+    jEOel *= (1 + fossilTeuerung - stromTeuerung);
+    kumGas += jEGas;
+    kumOel += jEOel;
+    if (kumGas >= mehrInvGas && amortDynGas === Infinity) amortDynGas = j;
+    if (kumOel >= mehrInvOel && amortDynOel === Infinity) amortDynOel = j;
+  }
+
+  const fmtYears = (y) => isFinite(y) ? `${y.toFixed(1)} Jahre` : 'nie (WP teurer)';
+
+  document.getElementById('amortResult').innerHTML = `
+    <div class="grid grid-2">
+      <div class="result-box">
+        <h2 style="margin-top:0;">vs. Gas ⚡ vs 🔥</h2>
+        <div class="result-row"><span class="label">Mehrinvestition WP</span><span class="value">${mehrInvGas.toLocaleString('de-CH')} CHF</span></div>
+        <div class="result-row"><span class="label">Jährliche Einsparung</span><span class="value">${Math.round(einsparungGas).toLocaleString('de-CH')} CHF/a</span></div>
+        <div class="result-row"><span class="label">Statische Amortisation</span><span class="value">${fmtYears(amortStatGas)}</span></div>
+        <div class="result-row"><span class="label">Dynamische Amortisation (mit Teuerung)</span><span class="value">${fmtYears(amortDynGas)}</span></div>
+        <div class="result-row"><span class="label">Kumulierte Einsparung nach ${zeitraum} Jahren</span><span class="value">${Math.round(kumuliertGas).toLocaleString('de-CH')} CHF</span></div>
+        <div class="result-row"><span class="label">ROI nach ${zeitraum} Jahren</span><span class="value" style="color:${roiGas > 0 ? 'var(--accent-2)' : 'var(--danger)'}">${roiGas.toFixed(0)}%</span></div>
+      </div>
+      <div class="result-box">
+        <h2 style="margin-top:0;">vs. Öl ⚡ vs 🛢️</h2>
+        <div class="result-row"><span class="label">Mehrinvestition WP</span><span class="value">${mehrInvOel.toLocaleString('de-CH')} CHF</span></div>
+        <div class="result-row"><span class="label">Jährliche Einsparung</span><span class="value">${Math.round(einsparungOel).toLocaleString('de-CH')} CHF/a</span></div>
+        <div class="result-row"><span class="label">Statische Amortisation</span><span class="value">${fmtYears(amortStatOel)}</span></div>
+        <div class="result-row"><span class="label">Dynamische Amortisation (mit Teuerung)</span><span class="value">${fmtYears(amortDynOel)}</span></div>
+        <div class="result-row"><span class="label">Kumulierte Einsparung nach ${zeitraum} Jahren</span><span class="value">${Math.round(kumuliertOel).toLocaleString('de-CH')} CHF</span></div>
+        <div class="result-row"><span class="label">ROI nach ${zeitraum} Jahren</span><span class="value" style="color:${roiOel > 0 ? 'var(--accent-2)' : 'var(--danger)'}">${roiOel.toFixed(0)}%</span></div>
+      </div>
+    </div>
+    ${(!isFinite(amortDynGas) || amortDynGas > zeitraum) && (!isFinite(amortDynOel) || amortDynOel > zeitraum) ? 
+      '<div class="disclaimer">⚠️ Bei diesen Parametern amortisiert sich die Wärmepumpe nicht innerhalb des Beobachtungszeitraums. Prüfen Sie JAZ, Strompreis und Förderbeiträge.</div>' 
+      : '<div class="disclaimer">💡 Tipp: Beachten Sie kantonale und eidgenössische Förderbeiträge (GEAK, Gebäudeprogramm), die die Mehrinvestition erheblich reduzieren können.</div>'}
+  `;
+
+  window._kumuliertGas = kumuliertGas;
+  window._kumuliertOel = kumuliertOel;
+  window._mehrInvGas = mehrInvGas;
+  window._mehrInvOel = mehrInvOel;
+  window._invWP = invWP;
+  window._invGas = invGas;
+  window._invOel = invOel;
+}
+
+// ============ 4. GESAMTVERGLEICH ============
+function calcGesamt() {
+  const invWP = +document.getElementById('invWP').value || 25000;
+  const invGas = +document.getElementById('invGas').value || 12000;
+  const invOel = +document.getElementById('invOel').value || 14000;
+  const zeitraum = +document.getElementById('zeitraum').value || 20;
+
+  let einsparungGas = +document.getElementById('einsparungGas').value;
+  let einsparungOel = +document.getElementById('einsparungOel').value;
+  if (!einsparungGas && window._einsparungGas) einsparungGas = window._einsparungGas;
+  if (!einsparungOel && window._einsparungOel) einsparungOel = window._einsparungOel;
+
+  const stromTeuerung = +document.getElementById('stromTeuerung').value / 100 || 0.03;
+  const fossilTeuerung = +document.getElementById('fossilTeuerung').value / 100 || 0.04;
+
+  // Investition + kumulierte Betriebskosten
+  let totalWP = invWP; // Investition WP
+  let totalGas = invGas;
+  let totalOel = invOel;
+
+  let jEGas = einsparungGas, jEOel = einsparungOel;
+  let yearlyData = [];
+  let kumEinspGas = 0, kumEinspOel = 0;
+
+  for (let j = 1; j <= zeitraum; j++) {
+    jEGas *= (1 + fossilTeuerung - stromTeuerung);
+    jEOel *= (1 + fossilTeuerung - stromTeuerung);
+    kumEinspGas += jEGas;
+    kumEinspOel += jEOel;
+    yearlyData.push({
+      year: j,
+      kumEinspGas: kumEinspGas,
+      kumEinspOel: kumEinspOel,
+      mehrInvGas: invWP - invGas,
+      mehrInvOel: invWP - invOel,
+    });
+  }
+
+  totalWP += (invWP * 0.02 * zeitraum); // 2% Wartung/Jahr
+  totalGas += (einsparungGas + window._wpKosten) * zeitraum; // Gas-Betriebskosten
+  totalOel += (einsparungOel + window._wpKosten) * zeitraum; // Öl-Betriebskosten
+
+  // Besser: Gesamtkosten = Invest + kumulierte Betriebskosten
+  // WP-Betriebskosten = (einsparungGas + WP_Kosten) ... nein
+  // WP-Jahreskosten = WP_Kosten
+  // Gas-Jahreskosten = WP_Kosten + einsparungGas
+  // Öl-Jahreskosten = WP_Kosten + einsparungOel
+
+  const wpJahreskosten = window._wpKosten || 0;
+  const gasJahreskosten = wpJahreskosten + einsparungGas;
+  const oelJahreskosten = wpJahreskosten + einsparungOel;
+
+  // Kumulierte Betriebskosten mit Teuerung
+  let kumWP = 0, kumGas = 0, kumOel = 0;
+  let jWP = wpJahreskosten, jGas = gasJahreskosten, jOel = oelJahreskosten;
+  for (let j = 1; j <= zeitraum; j++) {
+    jWP *= (1 + stromTeuerung);
+    jGas *= (1 + fossilTeuerung);
+    jOel *= (1 + fossilTeuerung);
+    kumWP += jWP;
+    kumGas += jGas;
+    kumOel += jOel;
+  }
+
+  // Wartung: WP 2%/Jahr vom Invest, Gas/Öl 1.5%/Jahr
+  const wartungWP = invWP * 0.02 * zeitraum;
+  const wartungGas = invGas * 0.015 * zeitraum;
+  const wartungOel = invOel * 0.015 * zeitraum;
+
+  const gesamtWP = invWP + kumWP + wartungWP;
+  const gesamtGas = invGas + kumGas + wartungGas;
+  const gesamtOel = invOel + kumOel + wartungOel;
+
+  const maxGesamt = Math.max(gesamtWP, gesamtGas, gesamtOel);
+
+  // Einfache Break-even-Text-Ausgabe für kumulierten Cashflow
+  let breakEvenGas = 'kein Break-even im Zeitraum';
+  let breakEvenOel = 'kein Break-even im Zeitraum';
+  for (let i = 0; i < yearlyData.length; i++) {
+    if (yearlyData[i].kumEinspGas >= yearlyData[i].mehrInvGas && breakEvenGas === 'kein Break-even im Zeitraum') {
+      breakEvenGas = `Jahr ${yearlyData[i].year}`;
+    }
+    if (yearlyData[i].kumEinspOel >= yearlyData[i].mehrInvOel && breakEvenOel === 'kein Break-even im Zeitraum') {
+      breakEvenOel = `Jahr ${yearlyData[i].year}`;
+    }
+  }
+
+  document.getElementById('gesamtResult').innerHTML = `
+    <div class="grid grid-3" style="margin-bottom:12px;">
+      <div class="result-box" style="${gesamtWP === Math.min(gesamtWP, gesamtGas, gesamtOel) ? 'border-color:var(--accent-2);' : ''}">
+        <div style="text-align:center;margin-bottom:8px;"><span style="font-size:1.3rem;">⚡</span><br><strong>Wärmepumpe</strong></div>
+        <div class="result-row"><span class="label">Investition</span><span class="value">${invWP.toLocaleString('de-CH')} CHF</span></div>
+        <div class="result-row"><span class="label">Betriebskosten (${zeitraum}a, mit Teuerung)</span><span class="value">${Math.round(kumWP).toLocaleString('de-CH')} CHF</span></div>
+        <div class="result-row"><span class="label">Wartung (${zeitraum}a)</span><span class="value">${Math.round(wartungWP).toLocaleString('de-CH')} CHF</span></div>
+        <div class="result-row" style="border-top:1px solid var(--border);padding-top:8px;"><span class="label"><strong>Gesamtkosten</strong></span><span class="value" style="color:${gesamtWP === Math.min(gesamtWP, gesamtGas, gesamtOel) ? 'var(--accent-2)' : 'var(--text)'};font-size:1.1rem;"><strong>${Math.round(gesamtWP).toLocaleString('de-CH')} CHF</strong></span></div>
+      </div>
+      <div class="result-box" style="${gesamtGas === Math.min(gesamtWP, gesamtGas, gesamtOel) ? 'border-color:var(--accent-2);' : ''}">
+        <div style="text-align:center;margin-bottom:8px;"><span style="font-size:1.3rem;">🔥</span><br><strong>Gas</strong></div>
+        <div class="result-row"><span class="label">Investition</span><span class="value">${invGas.toLocaleString('de-CH')} CHF</span></div>
+        <div class="result-row"><span class="label">Betriebskosten (${zeitraum}a)</span><span class="value">${Math.round(kumGas).toLocaleString('de-CH')} CHF</span></div>
+        <div class="result-row"><span class="label">Wartung (${zeitraum}a)</span><span class="value">${Math.round(wartungGas).toLocaleString('de-CH')} CHF</span></div>
+        <div class="result-row" style="border-top:1px solid var(--border);padding-top:8px;"><span class="label"><strong>Gesamtkosten</strong></span><span class="value" style="color:${gesamtGas === Math.min(gesamtWP, gesamtGas, gesamtOel) ? 'var(--accent-2)' : 'var(--text)'};font-size:1.1rem;"><strong>${Math.round(gesamtGas).toLocaleString('de-CH')} CHF</strong></span></div>
+      </div>
+      <div class="result-box" style="${gesamtOel === Math.min(gesamtWP, gesamtGas, gesamtOel) ? 'border-color:var(--accent-2);' : ''}">
+        <div style="text-align:center;margin-bottom:8px;"><span style="font-size:1.3rem;">🛢️</span><br><strong>Öl</strong></div>
+        <div class="result-row"><span class="label">Investition</span><span class="value">${invOel.toLocaleString('de-CH')} CHF</span></div>
+        <div class="result-row"><span class="label">Betriebskosten (${zeitraum}a)</span><span class="value">${Math.round(kumOel).toLocaleString('de-CH')} CHF</span></div>
+        <div class="result-row"><span class="label">Wartung (${zeitraum}a)</span><span class="value">${Math.round(wartungOel).toLocaleString('de-CH')} CHF</span></div>
+        <div class="result-row" style="border-top:1px solid var(--border);padding-top:8px;"><span class="label"><strong>Gesamtkosten</strong></span><span class="value" style="color:${gesamtOel === Math.min(gesamtWP, gesamtGas, gesamtOel) ? 'var(--accent-2)' : 'var(--text)'};font-size:1.1rem;"><strong>${Math.round(gesamtOel).toLocaleString('de-CH')} CHF</strong></span></div>
+      </div>
+    </div>
+    <div class="chart-bar-container">
+      <div style="font-size:0.85rem;color:var(--text-dim);margin-bottom:6px;">Gesamtkosten über ${zeitraum} Jahre:</div>
+      <div class="bar-row">
+        <div class="bar-label">Wärmepumpe</div>
+        <div class="bar-track"><div class="bar-fill wp" style="width:${(gesamtWP/maxGesamt*100)}%"></div></div>
+        <div class="bar-value">${Math.round(gesamtWP).toLocaleString('de-CH')} CHF</div>
+      </div>
+      <div class="bar-row">
+        <div class="bar-label">Gas</div>
+        <div class="bar-track"><div class="bar-fill gas" style="width:${(gesamtGas/maxGesamt*100)}%"></div></div>
+        <div class="bar-value">${Math.round(gesamtGas).toLocaleString('de-CH')} CHF</div>
+      </div>
+      <div class="bar-row">
+        <div class="bar-label">Öl</div>
+        <div class="bar-track"><div class="bar-fill oil" style="width:${(gesamtOel/maxGesamt*100)}%"></div></div>
+        <div class="bar-value">${Math.round(gesamtOel).toLocaleString('de-CH')} CHF</div>
+      </div>
+    </div>
+    <div class="result-highlight">
+      <div class="result-row">
+        <span class="label">🏆 Günstigste Option</span>
+        <span class="value">${gesamtWP === Math.min(gesamtWP, gesamtGas, gesamtOel) ? 'Wärmepumpe' : gesamtGas === Math.min(gesamtWP, gesamtGas, gesamtOel) ? 'Gas' : 'Öl'}</span>
+      </div>
+      <div class="result-row">
+        <span class="label">📊 Break-even WP vs. Gas</span>
+        <span class="value">${breakEvenGas}</span>
+      </div>
+      <div class="result-row">
+        <span class="label">📊 Break-even WP vs. Öl</span>
+        <span class="value">${breakEvenOel}</span>
+      </div>
+      <div class="result-row">
+        <span class="label">💰 Ersparnis WP vs. günstigste fossil über ${zeitraum}a</span>
+        <span class="value">${Math.round(Math.min(gesamtGas, gesamtOel) - gesamtWP).toLocaleString('de-CH')} CHF</span>
+      </div>
+    </div>
+  `;
+}
+
+// Init
+calcHeizlast();
+</script>
+</body>
+</html>
