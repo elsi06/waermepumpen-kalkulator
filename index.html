@@ -172,22 +172,22 @@ footer { text-align: center; color: var(--text-dim); font-size: 0.75rem; margin-
       <div>
         <label>Isolationsstandard</label>
         <select id="isolierung">
-          <option value="0.4">Minergie-P / Passivhaus</option>
-          <option value="0.6">Minergie / gut isoliert</option>
-          <option value="0.8" selected>Standard (nach 2000)</option>
-          <option value="1.0">Mittel (1990er)</option>
-          <option value="1.3">Schwach (vor 1990)</option>
-          <option value="1.6">Unisolierter Altbau</option>
+          <option value="25">Minergie-P / Passivhaus (25 W/m²)</option>
+          <option value="35">Minergie (35 W/m²)</option>
+          <option value="50" selected>Standard ab 2000 (50 W/m²)</option>
+          <option value="70">1990er Standard (70 W/m²)</option>
+          <option value="90">1980er, schwach (90 W/m²)</option>
+          <option value="120">Unisolierter Altbau (120 W/m²)</option>
         </select>
+        <div class="hint">Spezifische Heizlast nach SIA 380-1</div>
       </div>
       <div>
-        <label>Aussenanlage (Zusatz)</label>
+        <label>Warmwasser durch WP?</label>
         <select id="anlage">
-          <option value="0">Keine</option>
-          <option value="1">Warmwasserbereitung</option>
-          <option value="2" selected>Warmwasser + Umwälzpumpe</option>
+          <option value="0">Nein (separat)</option>
+          <option value="1" selected>Ja (+~2 kW)</option>
         </select>
-        <div class="hint">Zusätzliche Lasten ausserhalb Heizung</div>
+        <div class="hint">Zuschlag für WW-Bereitung durch WP</div>
       </div>
       <div>
         <label>Klimazone / Standort</label>
@@ -369,32 +369,33 @@ function autofillFromPrevious() {
 // ============ 1. HEIZLAST ============
 function calcHeizlast() {
   const flaeche = +document.getElementById('wohnflaeche').value;
-  const iso = +document.getElementById('isolierung').value;
+  const spezLast = +document.getElementById('isolierung').value; // W/m² direkt
   const klima = +document.getElementById('klimazone').value;
   const anlage = +document.getElementById('anlage').value;
   const manual = document.getElementById('heizlastManual').value;
 
-  // Heizlast nach Flächenmethode: P = flaeche * spezifischeLast * klima
-  // spezifische Last: 60-120 W/m² je nach Isolierung
-  const spezLast = iso * 80; // W/m²
-  let heizlastKW = (flaeche * spezLast * klima) / 1000; // kW
-  heizlastKW += anlage * 0.5; // kW Zusatz
+  // Heizlast nach SIA 380-1 Flächenmethode:
+  // P = flaeche * spezifische_Heizlast * Klimafaktor / 1000 (kW)
+  let heizlastKW = (flaeche * spezLast * klima) / 1000;
+  // Zuschlag Warmwasser (~2 kW falls durch WP)
+  heizlastKW += anlage * 2;
 
   if (manual) heizlastKW = +manual;
 
-  // Jahresheizbedarf: Vollbenutzungsstunden ~ 2000-2500h
-  const benutzungsstunden = 2200;
-  const heizbedarf = heizlastKW * benutzungsstunden; // kWh/a
+  // Jahresheizbedarf: Vollbenutzungsstunden ~1800-2200h (CH Durchschnitt ~2000)
+  const benutzungsstunden = 2000;
+  const heizbedarf = heizlastKW * benutzungsstunden; // kWh/a (nur Heizung, ohne WW)
 
-  // WW-Anteil: ~2000 kWh pro Person, 3.5 Pers average
-  const wwAnteil = Math.round(flaeche / 150 * 3000);
+  // WW-Anteil: ~300 kWh/Person/Jahr, Haushaltsgrösse aus Fläche geschätzt
+  const personen = Math.max(2, Math.round(flaeche / 50));
+  const wwAnteil = personen * 800; // ~800 kWh/Person/Jahr (inkl. Verteilverluste)
 
   window._heizlastKW = heizlastKW;
   window._heizbedarfTotal = Math.round(heizbedarf);
   window._wwAnteil = wwAnteil;
 
-  // Empfohlene WP-Leistung (mit Zuschlag 20%)
-  const wpLeistung = heizlastKW * 1.2;
+  // Empfohlene WP-Leistung: Heizlast + 10% Reserve (nicht 20%, bei guter Auslegung)
+  const wpLeistung = heizlastKW * 1.1;
 
   document.getElementById('heizlastResult').innerHTML = `
     <div class="result-box">
@@ -407,6 +408,7 @@ function calcHeizlast() {
     <div class="disclaimer">
       💡 Empfehlung: Bei Heizlast > 12 kW lohnt sich oft eine Sole-Wasser-Wärmepumpe (höhere JAZ).
       Bei Neubau mit Fussbodenheizung ist die Vorlauftemperatur niedriger → bessere JAZ.
+      Die spezifische Heizlast (W/m²) entspricht SIA 380-1 Richtwerten.
     </div>
   `;
 
